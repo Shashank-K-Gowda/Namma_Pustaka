@@ -1,0 +1,83 @@
+{
+  "entities": {
+    "Book": {
+      "title": "Book",
+      "description": "A book in the library catalog",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Title of the book" },
+        "author": { "type": "string", "description": "Author of the book" },
+        "category": { "type": "string", "description": "Category (Story, Science, History)" },
+        "summaryKannada": { "type": "string", "description": "Summary generated in Kannada" },
+        "coverImageUrl": { "type": "string", "description": "URL to the book cover image" },
+        "qrCode": { "type": "string", "description": "QR code identifier for the book" },
+        "isAvailable": { "type": "boolean", "description": "Availability status" },
+        "addedAt": { "type": "string", "format": "date-time", "description": "When the book was added" }
+      },
+      "required": ["title", "author", "category", "isAvailable"]
+    },
+    "AppUser": {
+      "title": "AppUser",
+      "description": "A library member",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "totalBooksRead": { "type": "number" },
+        "points": { "type": "number" },
+        "role": { "type": "string", "enum": ["student", "teacher", "admin"] }
+      },
+      "required": ["uid", "name", "email", "role"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "A record of a book borrowing event",
+      "type": "object",
+      "properties": {
+        "bookId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "bookTitle": { "type": "string" },
+        "issueDate": { "type": "string", "format": "date-time" },
+        "dueDate": { "type": "string", "format": "date-time" },
+        "returnDate": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["issued", "returned", "overdue"] }
+      },
+      "required": ["bookId", "userId", "issueDate", "dueDate", "status"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "A book review by a student",
+      "type": "object",
+      "properties": {
+        "bookId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "rating": { "type": "number" },
+        "comment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookId", "userId", "rating", "comment"]
+    }
+  },
+  "firestore": {
+    "/books/{bookId}": {
+      "schema": "Book",
+      "description": "Collection of all books in the library"
+    },
+    "/users/{userId}": {
+      "schema": "AppUser",
+      "description": "Library members"
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Borrowing history"
+    },
+    "/reviews/{reviewId}": {
+      "schema": "Review",
+      "description": "Book reviews"
+    }
+  }
+}

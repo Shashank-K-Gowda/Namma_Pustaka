@@ -1,0 +1,94 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    
+    // Hardened Admin check
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'preethammr75@gmail.com' ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
+    }
+    
+    function isTeacher() { 
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher';
+    }
+
+    // --- Validation Helpers ---
+    function isValidBook(data) {
+      return data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             data.author is string && data.author.size() > 0 && data.author.size() <= 200 &&
+             data.category is string && data.category.size() > 0 && data.category.size() <= 50 &&
+             (data.get('summaryKannada', '') is string) &&
+             (data.get('insideLook', '') is string) &&
+             (data.get('coverImageUrl', '') is string) &&
+             (data.get('qrCode', '') is string) &&
+             data.isAvailable is bool;
+    }
+
+    function isValidAppUser(data) {
+      return data.uid == request.auth.uid &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.email is string && data.email.size() > 0 &&
+             data.role in ['student', 'teacher', 'admin'];
+    }
+
+    function isValidTransaction(data) {
+      return data.userId == request.auth.uid &&
+             isValidId(data.bookId) &&
+             data.issueDate is timestamp &&
+             data.dueDate is timestamp &&
+             data.status in ['issued', 'returned', 'overdue'];
+    }
+
+    function isValidReview(data) {
+      return data.userId == request.auth.uid &&
+             isValidId(data.bookId) &&
+             data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() <= 500;
+    }
+
+    // --- Rules ---
+
+    match /books/{bookId} {
+      allow read: if isSignedIn();
+      allow create: if (isAdmin() || isTeacher()) && isValidBook(incoming());
+      allow update: if (isAdmin() || isTeacher()) && isValidBook(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isOwner(userId) && isValidAppUser(incoming());
+      allow update: if (isOwner(userId) || isAdmin()) && 
+                    isValidAppUser(incoming()) &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoURL', 'totalBooksRead', 'points']);
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if isOwner(existing().userId) || isTeacher() || isAdmin();
+      allow create: if isSignedIn() && isValidTransaction(incoming());
+      allow update: if (isOwner(existing().userId) || isTeacher() || isAdmin()) &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['status', 'returnDate']);
+    }
+
+    match /reviews/{reviewId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidReview(incoming());
+      allow update, delete: if isOwner(existing().userId) || isAdmin();
+    }
+  }
+}
